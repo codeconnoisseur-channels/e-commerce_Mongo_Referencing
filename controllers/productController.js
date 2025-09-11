@@ -3,11 +3,11 @@ const productModel = require("../models/productModel");
 
 exports.addProduct = async (req, res) => {
   try {
-    const merchantId = req.params.id;
+    const { merchantId } = req.params;
     const { productName, quantity, price, category, description } = req.body;
 
-    const merchant = await merchantModel.findById(merchantId);
-    if (!merchant) {
+    const checkMerchant = await merchantModel.findById(merchantId);
+    if (!checkMerchant) {
       return res.status(404).json({
         message: "Merchant not found",
       });
@@ -20,21 +20,22 @@ exports.addProduct = async (req, res) => {
       category,
       merchantId,
       description,
-      merchantName: merchant.businessName,
+      merchantName: checkMerchant.businessName,
     });
 
-    merchant.productIds.push(product._id);
+    checkMerchant.productIds.push(product._id);
     //Save the changes to the database
     await product.save();
-    await merchant.save();
+    await checkMerchant.save();
     //Send a success message
-    res.status(201).json({
+    return res.status(201).json({
       message: "Product added successfully",
       data: product,
     });
   } catch (err) {
     res.status(500).json({
-      message: err.message,
+      message: "Error creating product",
+      error: err.message,
     });
   }
 };
@@ -42,7 +43,7 @@ exports.addProduct = async (req, res) => {
 exports.getOneProduct = async (req, res) => {
   try {
     const { id } = req.params;
-    const product = await productModel.findById(id);
+    const product = await productModel.findById(id).populate("owner");
 
     if (!product) {
       return res.status(400).json({
@@ -50,13 +51,14 @@ exports.getOneProduct = async (req, res) => {
       });
     }
     //Send a success response
-    res.status(200).json({
-      message: "Product found",
+    return res.status(200).json({
+      message: "Product retrieved succesfully",
       data: product,
     });
   } catch (err) {
-    res.status(500).json({
-      message: err.message,
+    return res.status(500).json({
+      message: "Error getting product",
+      error: err.message,
     });
   }
 };
@@ -64,14 +66,20 @@ exports.getOneProduct = async (req, res) => {
 exports.getAllProducts = async (req, res) => {
   try {
     const products = await productModel.find();
+    if (!product) {
+      return res.status(404).json({
+        message: "Product not found",
+      });
+    }
     //Send a success response
-    res.status(200).json({
-      message: `All products in the database found, the total is ${products.length}`,
+    return res.status(200).json({
+      message: `All products in the database found, the total products are: ${products.length}`,
       data: products,
     });
   } catch (err) {
     res.status(500).json({
-      message: err.message,
+      message: "Error getting products",
+      error: err.message,
     });
   }
 };
@@ -83,11 +91,20 @@ exports.updateProducts = async (req, res) => {
     const product = await productModel.findById(id);
     if (!product) {
       return res.status(404).json({
-        message: "Product does not exist",
+        message: "Product not found",
       });
     }
 
-    const updateInfo = await productModel.findByIdAndUpdate(id);
+    const data = {
+      productName,
+      quantity,
+      price,
+      category,
+      description,
+    };
+    const updateInfo = await productModel.findByIdAndUpdate(id, data, {
+      new: true,
+    });
     //Send a success response
     res.status(200).json({
       message: "Product updated successfully",
@@ -95,7 +112,8 @@ exports.updateProducts = async (req, res) => {
     });
   } catch (err) {
     res.status(500).json({
-      message: err.message,
+      message: "Error updating products",
+      error: err.message,
     });
   }
 };
@@ -118,7 +136,8 @@ exports.deleteProducts = async (req, res) => {
     });
   } catch (err) {
     res.status(500).json({
-      message: err.message,
+      message: "Error deleting products",
+      error: err.message,
     });
   }
 };

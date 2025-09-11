@@ -32,7 +32,7 @@ exports.createMerchant = async (req, res) => {
     //Save the created instance to the database
     await merchant.save();
     // Send a success response
-    res.status(201).json({
+    return res.status(201).json({
       message: "Merchant created successfully",
       data: merchant,
     });
@@ -45,8 +45,10 @@ exports.createMerchant = async (req, res) => {
 
 exports.getOneMerchant = async (req, res) => {
   try {
-    const { id } = req.params;
-    const merchant = await merchantModel.findById(id);
+    const { merchantId } = req.params;
+    const merchant = await merchantModel
+      .findById(merchantId)
+      .populate("productIds");
 
     if (!merchant) {
       return res.status(404).json({
@@ -67,7 +69,12 @@ exports.getOneMerchant = async (req, res) => {
 
 exports.getAllMerchants = async (req, res) => {
   try {
-    const merchant = await merchantModel.find().populate("productIds");
+    const merchant = await merchantModel.find();
+    if (!merchant) {
+      res.status(404).json({
+        message: "Merchant not found",
+      });
+    }
     //Send a success response
     res.status(200).json({
       message: `All merchants in the database found, the total is ${merchant.length}`,
@@ -75,29 +82,39 @@ exports.getAllMerchants = async (req, res) => {
     });
   } catch (err) {
     res.status(500).json({
-      message: err.message,
+      message: "Error getting merchants",
+      error: err.message,
     });
   }
 };
 
 exports.updateMerchants = async (req, res) => {
   try {
-    const { id } = req.params;
+    const { merchantId } = req.params;
     const { name, businessName, gender, email } = req.body;
-    const merchant = await merchantModel.findById(id);
+    const merchant = await merchantModel.findById(merchantId);
     if (!merchant) {
       return res.status(404).json({
         message: "Merchant does not exist",
       });
     }
 
-    const updateInfo = await merchantModel
-      .findByIdAndUpdate(id)
-      .populate("productIds");
+    const data = {
+      name,
+      businessName: businessName.toLowerCase(),
+      gender,
+      email: email.toLowerCase(),
+    };
+
+    const updatedMerchant = await merchantModel.findByIdAndUpdate(
+      merchantId,
+      data,
+      { new: true }
+    );
     //Send a success response
     res.status(200).json({
       message: "Merchant updated successfully",
-      data: updateInfo,
+      data: updatedMerchant,
     });
   } catch (err) {
     res.status(500).json({
@@ -108,15 +125,15 @@ exports.updateMerchants = async (req, res) => {
 
 exports.deleteMerchants = async (req, res) => {
   try {
-    const { id } = req.params;
-    const merchant = await merchantModel.findById(id);
+    const { merchantId } = req.params;
+    const merchant = await merchantModel.findById(merchantId);
     if (!merchant) {
       return res.status(404).json({
         message: "Merchant not found",
       });
     }
 
-    const deleteInfo = await merchantModel.findByIdAndDelete(id);
+    const deleteInfo = await merchantModel.findByIdAndDelete(merchantId);
     //Send a success response
     res.status(200).json({
       message: "Merchant deleted successfully",
@@ -124,7 +141,8 @@ exports.deleteMerchants = async (req, res) => {
     });
   } catch (err) {
     res.status(500).json({
-      message: err.message,
+      message: "Error deleting merchant",
+      error: err.message,
     });
   }
 };
